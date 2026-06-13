@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local SSH keys and credentials
+/tuong
+/tuong.pub
