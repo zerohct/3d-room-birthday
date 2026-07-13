@@ -1,33 +1,44 @@
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, ContactShadows, Html, Float, Sparkles, Text } from "@react-three/drei";
 import { Suspense, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
 // Easily customize the Polaroid photo images next to the boy by changing these URLs!
 const POLAROID_IMAGES = [
-  "https://images.unsplash.com/photo-1530101121876-80db2902923d?w=300", // Balloons
-  "https://images.unsplash.com/photo-1464349095431-e9a21285b5f3?w=300", // Birthday Cake
-  "https://images.unsplash.com/photo-1513151233558-d860c5398176?w=300", // Celebration
-  "https://images.unsplash.com/photo-1518791841217-8f162f1e1131?w=300", // Cat
-  "https://images.unsplash.com/photo-1549417229-aa67d3263c09?w=300", // Gift Box
+  "/img/sinh ra.png",
+  "/img/thiếu niên.png",
+  "/img/thanh niên.png",
+  "/img/tốt nghiệp.png",
+  "/img/hiện tại.png",
+];
+
+// Labels for each polaroid memory card
+const POLAROID_LABELS = [
+  "Dấu Chân Đầu Đời",
+  "Mùa Hoa Niên",
+  "Thanh Xuân Rực Rỡ",
+  "Trái Ngọt Trưởng Thành",
+  "Sinh Nhật",
 ];
 
 // Edit these messages to customize what greeting card appears when clicking each gift box!
 const GIFT_WISHES = [
-  "Wishing you a year filled with sweet surprises and beautiful moments! 🌸✨",
-  "May your days be as bright and colorful as these balloons! Happy Birthday! 🎈🎂",
-  "Sending you warm hugs and endless joy on your special day! 🧸💖",
-  "Cheers to another wonderful year of laughter, dreams, and happiness! 🥂🎉",
-  "I'm sorry I couldn't be there to celebrate with you... but I hope you are happy and always smiling. Happy Birthday! 💙✨", // Boy's special gift
+  "Chúc bạn đủ mạnh mẽ để vượt qua những khó khăn, đủ bản lĩnh để theo đuổi điều mình mong muốn và đủ hạnh phúc để tận hưởng những gì mình đang có. 🌸",
+  "Chúc Bạn luôn tự tin vào giá trị của bản thân, kiên định với mục tiêu và thành công trên con đường bạn đã chọn.",
+  "Chúc bạn mỗi ngày thức dậy đều có một lý do để mỉm cười và kết thúc ngày bằng niềm vui và sự bình yên.",
+  "Chúc bạn như ánh mặt trời sau cơn mưa, luôn rực rỡ, ấm áp và mang đến những điều tốt đẹp cho mọi người xung quanh.",
+  "Chúc em đi qua tháng năm vẫn giữ được sự dịu dàng trong tâm hồn, sự mạnh mẽ trong ý chí và sự hồn nhiên trong nụ cười.", // Boy's special gift
+  "Chúc bạn mỗi ngày mới đều tràn ngập niềm vui, tiếng cười và những bất ngờ thú vị như hộp quà bí ẩn này vậy! ", // Secret wardrobe gift
 ];
 
 // Edit these titles to customize the header of each gift card!
 const GIFT_CARD_TITLES = [
-  "A Special Wish",
-  "A Special Wish",
-  "A Special Wish",
-  "A Special Wish",
-  "A Special Wish",
+  "Lời chúc",
+  "Lời chúc",
+  "Lời chúc",
+  "Lời chúc",
+  "Lời chúc",
+  "Hộp quà bí mật",
 ];
 
 class SoundEffects {
@@ -727,20 +738,29 @@ function Banner() {
 function Wardrobe({
   isOpen,
   onToggle,
+  onOpenGift,
+  onTriggerConfetti,
 }: {
   isOpen: boolean;
   onToggle: () => void;
+  onOpenGift?: (index: number) => void;
+  onTriggerConfetti?: (position: [number, number, number]) => void;
 }) {
   const leftDoorRef = useRef<THREE.Group>(null);
   const rightDoorRef = useRef<THREE.Group>(null);
+  const dressRef = useRef<THREE.Group>(null);
   const [hovered, setHovered] = useState(false);
+  const [dressHovered, setDressHovered] = useState(false);
+  const [giftHovered, setGiftHovered] = useState(false);
+  const [dressSwing, setDressSwing] = useState(false);
+  const swingTime = useRef(0);
 
   useEffect(() => {
-    document.body.style.cursor = hovered ? "pointer" : "auto";
+    document.body.style.cursor = (hovered || dressHovered || giftHovered) ? "pointer" : "auto";
     return () => {
       document.body.style.cursor = "auto";
     };
-  }, [hovered]);
+  }, [hovered, dressHovered, giftHovered]);
 
   useFrame((state, delta) => {
     if (leftDoorRef.current && rightDoorRef.current) {
@@ -756,6 +776,16 @@ function Wardrobe({
         targetRight,
         10 * delta
       );
+    }
+
+    if (dressSwing && dressRef.current) {
+      swingTime.current += delta * 15;
+      dressRef.current.rotation.z = Math.sin(swingTime.current) * 0.15;
+      if (swingTime.current > Math.PI * 4) {
+        dressRef.current.rotation.z = 0;
+        setDressSwing(false);
+        swingTime.current = 0;
+      }
     }
   });
 
@@ -806,28 +836,71 @@ function Wardrobe({
       {/* Inside Wardrobe Contents */}
       <group position={[0, 1.5, 0.15]}>
         {/* Hanger bar */}
-        <mesh position={[0, 1.1, -0.15]}>
-          <cylinderGeometry args={[0.015, 0.015, 1.3, 8]} rotation={[0, 0, Math.PI / 2]} />
+        <mesh position={[0, 1.1, -0.15]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.015, 0.015, 1.3, 8]} />
           <meshStandardMaterial color="#bbb" />
         </mesh>
         
         {/* Cute hanging dress */}
-        <group position={[-0.2, 0.4, -0.15]}>
+        <group
+          ref={dressRef}
+          position={[-0.2, 0.4, -0.15]}
+          scale={dressHovered && isOpen ? [1.08, 1.08, 1.08] : [1, 1, 1]}
+          onPointerOver={(e) => {
+            if (!isOpen) return;
+            e.stopPropagation();
+            setDressHovered(true);
+          }}
+          onPointerOut={(e) => {
+            e.stopPropagation();
+            setDressHovered(false);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!isOpen) return;
+            SoundEffects.playPop();
+            setDressSwing(true);
+            swingTime.current = 0;
+          }}
+        >
           <mesh position={[0, 0.4, 0]} rotation={[0, 0, Math.PI]}>
             <torusGeometry args={[0.08, 0.01, 6, 12, Math.PI]} />
             <meshStandardMaterial color="#888" />
           </mesh>
           <mesh castShadow position={[0, 0, 0]}>
             <cylinderGeometry args={[0.12, 0.24, 0.6, 12]} />
-            <meshStandardMaterial color="#ffd6e7" />
+            <meshStandardMaterial color={dressHovered && isOpen ? "#ffa3c7" : "#ffd6e7"} />
           </mesh>
         </group>
         
         {/* Hidden golden gift box */}
-        <group position={[0.3, -1.0, -0.15]} rotation={[0, 0.3, 0]}>
+        <group
+          position={[0.3, -1.0, -0.15]}
+          rotation={[0, 0.3, 0]}
+          scale={giftHovered && isOpen ? [1.08, 1.08, 1.08] : [1, 1, 1]}
+          onPointerOver={(e) => {
+            if (!isOpen) return;
+            e.stopPropagation();
+            setGiftHovered(true);
+          }}
+          onPointerOut={(e) => {
+            e.stopPropagation();
+            setGiftHovered(false);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!isOpen) return;
+            if (onOpenGift) {
+              onOpenGift(5);
+            }
+            if (onTriggerConfetti) {
+              onTriggerConfetti([-3.9, 1.0, -3.9]);
+            }
+          }}
+        >
           <mesh castShadow>
             <boxGeometry args={[0.3, 0.3, 0.3]} />
-            <meshStandardMaterial color="#ffd166" roughness={0.3} metalness={0.7} />
+            <meshStandardMaterial color={giftHovered && isOpen ? "#ffe094" : "#ffd166"} roughness={0.3} metalness={0.7} />
           </mesh>
           <mesh position={[0, 0.16, 0]}>
             <boxGeometry args={[0.31, 0.04, 0.31]} />
@@ -898,7 +971,7 @@ function Girl({ position = [0, 0, 0] as [number, number, number], rotation = 0 }
   const blinkTimer = useRef(0);
   const [blinking, setBlinking] = useState(false);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     
     // 1. Breathing / swaying (idle animation)
@@ -949,7 +1022,7 @@ function Girl({ position = [0, 0, 0] as [number, number, number], rotation = 0 }
     }
 
     // 4. Blinking eye mechanism
-    blinkTimer.current += state.delta;
+    blinkTimer.current += delta;
     if (blinkTimer.current > 3.5) {
       setBlinking(true);
       if (blinkTimer.current > 3.65) {
@@ -1517,7 +1590,7 @@ function Boy({
     };
   }, [hoveredBox]);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     
     // 1. Breathing / swaying (idle animation)
@@ -1533,7 +1606,7 @@ function Boy({
     }
 
     // 3. Blinking eye mechanism
-    blinkTimer.current += state.delta;
+    blinkTimer.current += delta;
     if (blinkTimer.current > 4.2) {
       setBlinking(true);
       if (blinkTimer.current > 4.35) {
@@ -2460,6 +2533,7 @@ function Polaroid({
   rotation: [number, number, number];
   onOpen: (index: number) => void;
 }) {
+  const { gl } = useThree();
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
   const [hovered, setHovered] = useState(false);
 
@@ -2476,6 +2550,13 @@ function Polaroid({
     loader.load(
       url,
       (loadedTexture) => {
+        loadedTexture.colorSpace = THREE.SRGBColorSpace;
+        loadedTexture.minFilter = THREE.LinearMipmapLinearFilter;
+        loadedTexture.magFilter = THREE.LinearFilter;
+        const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
+        loadedTexture.anisotropy = Math.min(maxAnisotropy, 16);
+        loadedTexture.generateMipmaps = true;
+        loadedTexture.needsUpdate = true;
         setTexture(loadedTexture);
       },
       undefined,
@@ -2483,7 +2564,7 @@ function Polaroid({
         console.warn("Failed to load polaroid image:", url, error);
       }
     );
-  }, [url]);
+  }, [url, gl]);
 
   return (
     <group
@@ -2533,13 +2614,14 @@ function PolaroidWall({
   rotationY?: number;
   onOpenPolaroid: (index: number) => void;
 }) {
-  const tints = ["#ffd1e0", "#9ec5ff", "#fff0a8", "#ffb6d5", "#c8a2ff"];
+  const tints = ["#ffd1e0", "#9ec5ff", "#fff0a8", "#ffb6d5", "#c8a2ff", "#b5e5cf"];
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
       {POLAROID_IMAGES.map((url, i) => {
-        const x = (i - 2) * 0.32;
+        const halfLength = (POLAROID_IMAGES.length - 1) / 2;
+        const x = (i - halfLength) * 0.28;
         const y = Math.sin(i) * 0.08;
-        const r = (i - 2) * 0.06;
+        const r = (i - halfLength) * 0.05;
         return (
           <Polaroid
             key={i}
@@ -2784,7 +2866,12 @@ function Scene({
       <Walls darkMode={darkMode} />
       <Rug />
       <Bed />
-      <Wardrobe isOpen={wardrobeOpen} onToggle={onToggleWardrobe} />
+      <Wardrobe
+        isOpen={wardrobeOpen}
+        onToggle={onToggleWardrobe}
+        onOpenGift={onOpenGift}
+        onTriggerConfetti={onTriggerConfetti}
+      />
       <Lamp darkMode={darkMode} onToggle={onToggleLamp} />
       <Table />
       <Cake candlesLit={candlesLit} onToggleCandles={onToggleCandles} />
@@ -2897,6 +2984,19 @@ export default function BirthdayRoom({ name }: { name: string }) {
   const [selectedGift, setSelectedGift] = useState<number | null>(null);
   const [selectedPolaroid, setSelectedPolaroid] = useState<number | null>(null);
   const [showStarWish, setShowStarWish] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
+
+  useEffect(() => {
+    if (selectedPolaroid !== null) {
+      const img = new Image();
+      img.src = POLAROID_IMAGES[selectedPolaroid];
+      img.onload = () => {
+        setIsLandscape(img.naturalWidth > img.naturalHeight);
+      };
+    } else {
+      setIsLandscape(false);
+    }
+  }, [selectedPolaroid]);
 
   // Premium Interactive States
   const [darkMode, setDarkMode] = useState(false);
@@ -2908,9 +3008,126 @@ export default function BirthdayRoom({ name }: { name: string }) {
     setConfettiBursts((prev) => [...prev, { id: Date.now(), position }]);
   };
 
+  // Happy Birthday Music State and logic
+  const [isPlaying, setIsPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const userInteractedRef = useRef(false);
+  const explicitlyPausedRef = useRef(false);
+
+  useEffect(() => {
+    const audio = new Audio("/happy-birthday.mp3");
+    audio.loop = true;
+    audio.volume = 0.4;
+    audioRef.current = audio;
+
+    const handleFirstInteraction = () => {
+      if (userInteractedRef.current || explicitlyPausedRef.current) return;
+      userInteractedRef.current = true;
+      audio.play().then(() => {
+        setIsPlaying(true);
+      }).catch((err) => {
+        console.warn("First interaction autoplay prevented:", err);
+      });
+      cleanupListeners();
+    };
+
+    const cleanupListeners = () => {
+      window.removeEventListener("click", handleFirstInteraction);
+      window.removeEventListener("touchstart", handleFirstInteraction);
+    };
+
+    window.addEventListener("click", handleFirstInteraction);
+    window.addEventListener("touchstart", handleFirstInteraction);
+
+    return () => {
+      cleanupListeners();
+      audio.pause();
+      audio.src = "";
+    };
+  }, []);
+
+  const toggleMusic = () => {
+    if (!audioRef.current) return;
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+      explicitlyPausedRef.current = true;
+    } else {
+      audioRef.current.play().then(() => {
+        setIsPlaying(true);
+        explicitlyPausedRef.current = false;
+      }).catch((err) => {
+        console.warn("Manual play failed:", err);
+      });
+    }
+  };
+
   return (
     <div className="relative w-full h-screen transition-colors duration-1000" style={{ background: darkMode ? "#0c081c" : "#fff" }}>
-      <Canvas shadows camera={{ position: [6, 4, 6], fov: 50 }}>
+      {/* Vinyl Music Player */}
+      <div className="absolute top-4 right-4 z-30 flex flex-col items-end gap-1.5 pointer-events-auto">
+        <div className="relative w-20 h-20 flex items-center justify-center">
+          {/* Vinyl Disk */}
+          <div
+            onClick={() => toggleMusic()}
+            className={`w-16 h-16 rounded-full bg-gradient-to-r from-neutral-900 to-black border border-white/10 shadow-lg flex items-center justify-center relative cursor-pointer hover:scale-105 active:scale-95 transition-transform duration-300 ${
+              isPlaying ? "animate-spin" : ""
+            }`}
+            style={{
+              animationDuration: "4s",
+              backgroundImage: "radial-gradient(circle, #333 10%, #1a1a1a 45%, #050505 70%, #000 100%)",
+            }}
+            title={isPlaying ? "Tạm dừng nhạc" : "Phát nhạc sinh nhật"}
+          >
+            {/* Vinyl concentric grooves */}
+            <div className="absolute inset-1.5 rounded-full border border-white/5 pointer-events-none" />
+            <div className="absolute inset-3 rounded-full border border-white/5 pointer-events-none" />
+            <div className="absolute inset-4.5 rounded-full border border-white/5 pointer-events-none" />
+            <div className="absolute inset-6 rounded-full border border-white/5 pointer-events-none" />
+            
+            {/* Center sticker */}
+            <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-pink-400 to-rose-500 flex items-center justify-center shadow-md relative z-10">
+              <div className="w-1.5 h-1.5 rounded-full bg-neutral-950" />
+            </div>
+          </div>
+
+          {/* Tonearm (Needle) */}
+          <svg
+            className="absolute top-0 right-1 w-10 h-16 pointer-events-none transition-transform duration-700 ease-out origin-[28px_8px] z-20"
+            style={{
+              transform: isPlaying ? "rotate(0deg)" : "rotate(-30deg)"
+            }}
+            viewBox="0 0 40 64"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            {/* Base */}
+            <circle cx="28" cy="8" r="5" fill="#4b5563" />
+            <circle cx="28" cy="8" r="2.5" fill="#9ca3af" />
+            {/* Arm pole */}
+            <path
+              d="M28 8 L24 32 L14 42"
+              stroke="#d1d5db"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {/* Headshell */}
+            <rect x="9" y="39" width="8" height="5" rx="0.5" fill="#374151" transform="rotate(-15 13 41.5)" />
+            <circle cx="10" cy="44" r="1" fill="#fbbf24" />
+          </svg>
+        </div>
+
+        {/* Status Label */}
+        <span className={`text-[10px] font-sans font-semibold px-2 py-0.5 rounded-full border shadow-sm select-none transition-all duration-300 ${
+          darkMode 
+            ? "bg-[#171030]/80 text-pink-300 border-pink-500/20" 
+            : "bg-white/80 text-pink-600 border-pink-100"
+        }`}>
+          {isPlaying ? "Đang phát 🎵" : "Tắt nhạc 🔇"}
+        </span>
+      </div>
+      <Canvas shadows camera={{ position: [6, 4, 6], fov: 50 }} dpr={[1, 2]}>
         <Suspense fallback={null}>
           <Scene
             onOpenGift={(idx) => {
@@ -2968,19 +3185,6 @@ export default function BirthdayRoom({ name }: { name: string }) {
           </h1>
         </div>
 
-        {/* Floating instruction to Blow candles */}
-        {!candlesLit && (
-          <div className="absolute top-24 left-1/2 transform -translate-x-1/2 pointer-events-none z-30 animate-scale-up">
-            <div className="bg-card/90 backdrop-blur border border-border px-6 py-3 rounded-full shadow-lg text-center">
-              <p className="text-lg font-medium font-serif" style={{ color: "#d63384" }}>
-                Hãy ước một điều ước nhé! 🎂✨
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5 pointer-events-auto cursor-pointer hover:underline" onClick={() => setCandlesLit(true)}>
-                (Nhấp vào bánh để thắp lại nến)
-              </p>
-            </div>
-          </div>
-        )}
 
         <div className="pointer-events-auto flex gap-3">
           <button
@@ -3017,8 +3221,7 @@ export default function BirthdayRoom({ name }: { name: string }) {
               For you, {name}
             </h2>
             <p className="text-muted-foreground leading-relaxed">
-              Wishing you a day filled with sweetness, laughter, and all the pink balloons in the
-              world. May this new year bring you joy, dreams come true, and lots of cake. 🎂🎀
+              May your birthday be wrapped in love, sprinkled with laughter, and painted in every shade of pink. I hope this new chapter brings you countless reasons to smile, the courage to chase every dream, beautiful memories to treasure, and more happiness than you ever imagined. Wishing you the sweetest birthday and the most wonderful year ahead.
             </p>
             <p className="mt-4 text-sm italic" style={{ color: "#d63384" }}>
               — With love
@@ -3037,30 +3240,32 @@ export default function BirthdayRoom({ name }: { name: string }) {
           }}
         >
           <div
-            className="bg-white p-4 pb-12 rounded-lg shadow-2xl max-w-sm w-full mx-4 border-8 border-white animate-scale-up"
+            className={`bg-white p-4 pb-12 rounded-lg shadow-2xl w-full mx-4 border-8 border-white animate-scale-up transition-all duration-300 ${
+              isLandscape ? "max-w-xl md:max-w-2xl" : "max-w-sm md:max-w-md"
+            }`}
             style={{
               boxShadow: "0 20px 25px -5px rgba(0,0,0,0.3), 0 10px 10px -5px rgba(0,0,0,0.2)",
               transform: "rotate(-2deg)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="relative aspect-square w-full bg-slate-100 overflow-hidden rounded border border-slate-200">
+            <div className="relative w-full bg-slate-100 overflow-hidden rounded border border-slate-200 flex items-center justify-center">
               <img
                 src={POLAROID_IMAGES[selectedPolaroid]}
-                alt={`Memory ${selectedPolaroid + 1}`}
-                className="w-full h-full object-cover"
+                alt={POLAROID_LABELS[selectedPolaroid] || `Memory ${selectedPolaroid + 1}`}
+                className="w-full h-auto max-h-[65vh] object-contain mx-auto"
               />
             </div>
             <div className="text-center mt-6">
               <p
                 style={{
-                  fontFamily: "'Georgia', serif",
+                  fontFamily: "'Lora', Georgia, serif",
                   fontStyle: "italic",
                   fontSize: "20px",
                   color: "#5a2a1a",
                 }}
               >
-                Memory #{selectedPolaroid + 1}
+                {POLAROID_LABELS[selectedPolaroid] || `Memory #${selectedPolaroid + 1}`}
               </p>
             </div>
             <button
@@ -3098,7 +3303,7 @@ export default function BirthdayRoom({ name }: { name: string }) {
             </h2>
             <p
               className="text-lg leading-relaxed mb-6 font-medium italic"
-              style={{ color: "#5a2a1a", fontFamily: "Georgia, serif" }}
+              style={{ color: "#5a2a1a", fontFamily: "Lora, Georgia, serif" }}
             >
               "{GIFT_WISHES[selectedGift]}"
             </p>
@@ -3138,9 +3343,9 @@ export default function BirthdayRoom({ name }: { name: string }) {
             </h2>
             <p
               className="text-lg leading-relaxed mb-6 font-medium italic"
-              style={{ color: "#5a2a1a", fontFamily: "Georgia, serif" }}
+              style={{ color: "#5a2a1a", fontFamily: "Lora, Georgia, serif" }}
             >
-              "Mỗi ngôi sao trên bầu trời là một lời chúc ngọt ngào gửi đến bạn. Hãy luôn lấp lánh và tỏa sáng như những vì sao nhé! ✨"
+              "Mỗi ngôi sao trên bầu trời là một lời chúc ngọt ngào gửi đến bạn. Hãy luôn lấp lánh và tỏa sáng như những vì sao nhé!"
             </p>
             <button
               onClick={() => {
